@@ -1,7 +1,21 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, ConfusionMatrixDisplay
+
+# Held-out metrics for one already-trained model (any object with predict / predict_proba)
+def evaluate_model(name, model, data):
+    val_preds = model.predict(data["X_val"])
+    test_preds = model.predict(data["X_test"])
+    test_probs = model.predict_proba(data["X_test"])[:, 1]
+
+    return {
+        "Model": name,
+        "Val Accuracy": accuracy_score(data["y_val"], val_preds),
+        "Test Accuracy": accuracy_score(data["y_test"], test_preds),
+        "Test F1": f1_score(data["y_test"], test_preds),
+        "Test ROC-AUC": roc_auc_score(data["y_test"], test_probs)
+    }
 
 # Train all models and compute validation and test metrics
 def train_and_evaluate(models, data):
@@ -11,18 +25,7 @@ def train_and_evaluate(models, data):
     for name, model in models.items():
         model.fit(data["X_train"], data["y_train"])
         trained_models[name] = model
-
-        val_preds = model.predict(data["X_val"])
-        test_preds = model.predict(data["X_test"])
-        test_probs = model.predict_proba(data["X_test"])[:, 1]
-
-        results.append({
-            "Model": name,
-            "Val Accuracy": accuracy_score(data["y_val"], val_preds),
-            "Test Accuracy": accuracy_score(data["y_test"], test_preds),
-            "Test F1": f1_score(data["y_test"], test_preds),
-            "Test ROC-AUC": roc_auc_score(data["y_test"], test_probs)
-        })
+        results.append(evaluate_model(name, model, data))
 
     metrics_df = pd.DataFrame(results).sort_values(by="Test Accuracy", ascending=False)
     return trained_models, metrics_df
@@ -69,5 +72,18 @@ def plot_learning_curve(loss_history, val_scores=None, title="Training Loss Curv
         ax2.set_ylabel("Validation Accuracy", color="tab:orange")
 
     plt.title(title)
+    plt.tight_layout()
+    plt.show()
+
+# Plot test-set confusion matrices side by side (rows = true class, columns = predicted)
+def plot_confusion_matrices(trained_models, X, y):
+    n_models = len(trained_models)
+    fig, axes = plt.subplots(1, n_models, figsize=(4 * n_models, 3.6))
+    axes = np.atleast_1d(axes)
+
+    for ax, (name, model) in zip(axes, trained_models.items()):
+        ConfusionMatrixDisplay.from_predictions(y, model.predict(X), ax=ax, colorbar=False, cmap="Blues")
+        ax.set_title(name)
+
     plt.tight_layout()
     plt.show()
