@@ -7,8 +7,9 @@ This repository compares a parameterized Quantum Neural Network (QNN) against cl
 ```text
 .
 ├── dataset.py          # Generates 1,000 synthetic 2D points, splits (70/15/15), and scales to [-pi, pi]
-├── models.py           # Classical classifiers, MLP neural network, and QNN definitions
-├── helpers.py          # Training loops, held-out evaluation metrics, and boundary/loss plots
+├── models.py           # Classical classifiers and MLP neural network
+├── qnn.py              # QNN: rotation-gate encoding, parameterized circuit, and training loop (QNNClassifier)
+├── helpers.py          # Held-out evaluation metrics, confusion matrices, and boundary/loss plots
 ├── results.ipynb       # Experiment notebook for baselines, QNN sweeps, and noise analysis
 └── requirements.txt    # Python dependencies
 ```
@@ -48,5 +49,6 @@ This repository compares a parameterized Quantum Neural Network (QNN) against cl
 
 4. **Running the project:**
     ```bash
+    cd src
     jupyter notebook results.ipynb
     ```
