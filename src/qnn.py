@@ -3,28 +3,23 @@ import pennylane as qml
 from pennylane import numpy as pnp
 
 
-# Task 2: encode the two scaled features into qubit rotations.
-# Qubits start in |0...0>. Qubit q gets RY(feature[q % 2]), so with 2 qubits
-# each feature has its own qubit, and with 3-4 qubits the features are repeated.
+# Angle-encode 2D features via RY rotations (repeated across qubits if > 2)
 def encode_features(x, n_qubits):
     for q in range(n_qubits):
         qml.RY(x[q % 2], wires=q)
 
 
-# Entangling gates (CNOTs) that connect the qubits in one of three patterns.
+# CNOT entanglement layer
 def entangle(n_qubits, entanglement="linear"):
     if entanglement == "none" or n_qubits < 2:
         return
     for q in range(n_qubits - 1):
         qml.CNOT(wires=[q, q + 1])
-    # "ring" also connects the last qubit back to the first
     if entanglement == "ring" and n_qubits > 2:
         qml.CNOT(wires=[n_qubits - 1, 0])
 
 
-# Task 3: the trainable part U(theta).
-# Each layer = RY and RZ rotation on every qubit, then the entangling gates.
-# weights has shape (n_layers, n_qubits, 2).
+# Variational ansatz: RY/RZ rotations per qubit followed by entanglement
 def variational_circuit(weights, n_qubits, entanglement="linear"):
     for layer in weights:
         for q in range(n_qubits):
@@ -33,11 +28,7 @@ def variational_circuit(weights, n_qubits, entanglement="linear"):
         entangle(n_qubits, entanglement)
 
 
-# Build the full model |psi(x, theta)> = U(theta) U_enc(x) |0...0>.
-# Returns a function f(x, weights) that gives <Z_0>, a number in [-1, 1].
-# diff_method picks how gradients are computed: "best" lets PennyLane choose
-# (backprop on the simulator, fastest), "parameter-shift" is the rule a real
-# quantum computer would use.
+# Build QNode returning <Z_0> in [-1, 1]
 def make_qnn(n_qubits=2, n_layers=2, entanglement="linear", device_name="default.qubit",
              diff_method="best"):
     if not 2 <= n_qubits <= 4:
@@ -56,27 +47,19 @@ def make_qnn(n_qubits=2, n_layers=2, entanglement="linear", device_name="default
     return circuit
 
 
-# Random starting values for the trainable angles, shape (n_layers, n_qubits, 2).
+# Random initial angles in [-pi, pi]
 def init_weights(n_qubits=2, n_layers=2, random_state=42):
     rng = np.random.default_rng(random_state)
     return rng.uniform(-np.pi, np.pi, size=(n_layers, n_qubits, 2))
 
 
-# Turn <Z_0> into a class-1 probability: p(class 1) = (1 + <Z_0>) / 2.
-def predict_proba_one(circuit, x, weights):
-    return (1.0 + circuit(x, weights)) / 2.0
-
-
-# Task 4: binary cross-entropy, the same loss logistic regression minimises.
-# Probabilities are clipped so log(0) can never happen.
+# Binary cross-entropy loss (clipped to avoid log(0))
 def bce_loss(probs, y, eps=1e-7):
     probs = pnp.clip(probs, eps, 1 - eps)
     return -pnp.mean(y * pnp.log(probs) + (1 - y) * pnp.log(1 - probs))
 
 
-# Tasks 4 & 5: the QNN wrapped as a classifier with the same interface as the
-# scikit-learn models (fit / predict / predict_proba), so the helpers in
-# helpers.py (metrics table, decision boundaries) work on it unchanged.
+# Sklearn-compatible QNN classifier
 class QNNClassifier:
     def __init__(self, n_qubits=2, n_layers=2, entanglement="linear",
                  device_name="default.qubit", diff_method="best",
@@ -94,23 +77,16 @@ class QNNClassifier:
         self.verbose = verbose
         self.circuit = make_qnn(n_qubits, n_layers, entanglement, device_name, diff_method)
 
-    # Number of trainable angles: 2 rotations x n_qubits x n_layers.
     @property
     def n_params(self):
         return 2 * self.n_qubits * self.n_layers
 
-    # p(class 1) for a whole batch at once. X.T has shape (2, batch), so
-    # x[q % 2] inside encode_features is a vector and PennyLane runs the circuit
-    # for every sample in one call (parameter broadcasting).
+    # Batched P(class 1) using PennyLane parameter broadcasting
     def _class1_proba(self, X, weights):
         X = pnp.array(X, requires_grad=False)
         return (1.0 + self.circuit(X.T, weights)) / 2.0
 
-    # Task 4: the classical optimisation loop.
-    # Each step: run the circuit on a mini-batch (quantum part), compute the
-    # loss and its gradient, and let Adam update the angles (classical part).
-    # If validation data is given, the weights from the epoch with the lowest
-    # validation loss are kept (the test set is never used here).
+    # Mini-batch Adam loop; keeps best-validation-loss weights when X_val is provided
     def fit(self, X, y, X_val=None, y_val=None):
         rng = np.random.default_rng(self.random_state)
         weights = pnp.array(init_weights(self.n_qubits, self.n_layers, self.random_state),
@@ -119,8 +95,7 @@ class QNNClassifier:
         opt = qml.AdamOptimizer(stepsize=self.learning_rate)
         has_val = X_val is not None and y_val is not None
 
-        # Entry 0 of every history list is the untrained model (random angles),
-        # entry k is the model after epoch k.
+        # Entry 0 is the untrained baseline before epoch 1
         self.history_ = {"train_loss": [], "train_acc": [], "val_loss": [], "val_acc": []}
         self.weights_ = weights
         self._record(X, y, "train")
@@ -139,7 +114,7 @@ class QNNClassifier:
 
                 weights = opt.step(cost, weights)
 
-            # Record the learning curve once per epoch.
+            # Log per-epoch metrics
             self.weights_ = weights
             self._record(X, y, "train")
             if has_val:
@@ -168,8 +143,7 @@ class QNNClassifier:
         self.history_[f"{split}_acc"].append(acc)
         return loss
 
-    # Task 5: [p(class 0), p(class 1)] for each sample, like scikit-learn.
-    # Large inputs (e.g. the decision-boundary grid) are processed in chunks.
+    # Predict [P(0), P(1)] in chunks for large grids
     def predict_proba(self, X, chunk_size=5000):
         X = np.asarray(X)
         p1 = np.concatenate([
@@ -178,6 +152,5 @@ class QNNClassifier:
         ])
         return np.column_stack([1 - p1, p1])
 
-    # Class 1 when p(class 1) >= 0.5, i.e. when <Z_0> >= 0.
     def predict(self, X):
         return (self.predict_proba(X)[:, 1] >= 0.5).astype(int)
