@@ -75,15 +75,19 @@ def plot_learning_curve(loss_history, val_scores=None, title="Training Loss Curv
     plt.tight_layout()
     plt.show()
 
-# Plot test-set confusion matrices side by side (rows = true class, columns = predicted)
-def plot_confusion_matrices(trained_models, X, y):
+# Plot test-set confusion matrices in a grid (rows = true class, columns = predicted)
+def plot_confusion_matrices(trained_models, X, y, cols=5):
     n_models = len(trained_models)
-    fig, axes = plt.subplots(1, n_models, figsize=(4 * n_models, 3.6))
-    axes = np.atleast_1d(axes)
+    rows = int(np.ceil(n_models / cols))
+    fig, axes = plt.subplots(rows, cols, figsize=(3.4 * cols, 3.2 * rows))
+    axes = np.atleast_1d(axes).flatten()
 
     for ax, (name, model) in zip(axes, trained_models.items()):
         ConfusionMatrixDisplay.from_predictions(y, model.predict(X), ax=ax, colorbar=False, cmap="Blues")
-        ax.set_title(name)
+        ax.set_title(name, fontsize=10)
+
+    for ax in axes[n_models:]:
+        ax.axis("off")
 
     plt.tight_layout()
     plt.show()
