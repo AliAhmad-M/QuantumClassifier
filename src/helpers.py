@@ -305,3 +305,70 @@ def plot_confusion_matrices(trained_models, X, y, cols=5, title="Confusion matri
                           "diagonal = correct. Shared colour scale; ordered by accuracy.",
               hspace=0.55 if rows > 1 else None)
     plt.show()
+
+
+# Accuracy vs. noise strength: one line per noise type, plus the classical reference
+def plot_noise_accuracy(sweep, clean_accuracy=None, classical_accuracy=None,
+                        classical_label="Best classical", title="Effect of gate noise on QNN accuracy"):
+    noise_types = list(dict.fromkeys(sweep["Noise"]))
+    palette = [COLORS["blue"], COLORS["vermillion"], COLORS["green"], COLORS["purple"],
+               COLORS["orange"], COLORS["sky"]]
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.9), sharex=True)
+
+    for color, noise_type in zip(palette, noise_types):
+        part = sweep[sweep["Noise"] == noise_type].sort_values("Strength")
+        axes[0].plot(part["Strength"], part["Accuracy"], marker="o", ms=4, color=color,
+                     label=noise_type)
+        axes[1].plot(part["Strength"], part["Mean |<Z0>|"], marker="o", ms=4, color=color)
+
+    axes[0].axhline(0.5, color=COLORS["gray"], linestyle=":", linewidth=1)
+    axes[0].annotate("random guessing", (sweep["Strength"].max(), 0.5), xytext=(0, 4),
+                     textcoords="offset points", ha="right", fontsize=8, color=COLORS["gray"])
+    if clean_accuracy is not None:
+        axes[0].axhline(clean_accuracy, color=COLORS["black"], linestyle="--", linewidth=1)
+        axes[0].annotate("QNN without noise", (sweep["Strength"].max(), clean_accuracy),
+                         xytext=(0, 4), textcoords="offset points", ha="right", fontsize=8)
+    if classical_accuracy is not None:
+        axes[0].axhline(classical_accuracy, color=COLORS["green"], linestyle="-.", linewidth=1)
+        axes[0].annotate(classical_label, (sweep["Strength"].max(), classical_accuracy),
+                         xytext=(0, 4), textcoords="offset points", ha="right", fontsize=8,
+                         color=COLORS["green"])
+
+    axes[0].set_ylim(0.4, 1.02)
+    axes[0].set_ylabel("Held-out test accuracy")
+    axes[0].set_title("Accuracy")
+    axes[1].set_ylim(0, None)
+    axes[1].set_ylabel(r"Mean $|\langle Z_0\rangle|$ (confidence)")
+    axes[1].set_title("Confidence of the output")
+    for ax in axes:
+        ax.set_xlabel("Noise strength per gate layer")
+        ax.grid(axis="y")
+    axes[0].legend(loc="lower left")
+    _finalize(fig, title, "Trained weights are fixed; noise is added only when predicting")
+    plt.show()
+
+
+# Accuracy vs. number of measurement shots (mean +/- 1 std over repeats)
+def plot_shot_noise(shot_df, classical_accuracy=None, title="Effect of finite measurement shots"):
+    exact = shot_df[shot_df["Shots"] == "exact"]["Mean Accuracy"].iloc[0]
+    part = shot_df[shot_df["Shots"] != "exact"].copy()
+    shots = part["Shots"].astype(int).to_numpy()
+    mean, std = part["Mean Accuracy"].to_numpy(), part["Std"].to_numpy()
+
+    fig, ax = plt.subplots(figsize=(6.2, 3.8))
+    ax.plot(shots, mean, marker="o", ms=4, color=COLORS["blue"])
+    ax.fill_between(shots, mean - std, mean + std, color=COLORS["blue"], alpha=0.2, linewidth=0)
+    ax.axhline(exact, color=COLORS["black"], linestyle="--", linewidth=1)
+    ax.annotate("exact expectation (infinite shots)", (shots.max(), exact), xytext=(0, 4),
+                textcoords="offset points", ha="right", fontsize=8)
+    if classical_accuracy is not None:
+        ax.axhline(classical_accuracy, color=COLORS["green"], linestyle="-.", linewidth=1)
+        ax.annotate("Best classical (no noise)", (shots.max(), classical_accuracy),
+                    xytext=(0, 4), textcoords="offset points", ha="right", fontsize=8,
+                    color=COLORS["green"])
+    ax.set_xscale("log")
+    ax.set_xlabel("Shots per prediction")
+    ax.set_ylabel("Held-out test accuracy")
+    ax.grid(axis="y")
+    _finalize(fig, title, "Line = mean over repeats, band = +/- 1 standard deviation")
+    plt.show()
