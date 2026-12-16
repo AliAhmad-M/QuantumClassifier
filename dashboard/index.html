@@ -3,41 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QNN Binary Classification Dashboard</title>
+  <title>QNN Classification</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-title">QNN classification dashboard</span>
-        <span class="brand-sub" id="generated"></span>
+        <span class="brand-title">QNN Classification</span>
+        <span class="brand-sub" id="generated">Loading…</span>
       </div>
       <nav class="nav" aria-label="Sections">
-        <a href="#overview">Overview</a>
-        <a href="#models">Models</a>
-        <a href="#surfaces">Decision surfaces</a>
-        <a href="#training">Training</a>
-        <a href="#circuits">Circuit design</a>
-        <a href="#noise">Noise</a>
+        <a href="#overview" data-section="overview" class="is-active">Overview</a>
+        <a href="#models" data-section="models">Models</a>
+        <a href="#surfaces" data-section="surfaces">Surfaces</a>
+        <a href="#training" data-section="training">Training</a>
+        <a href="#circuits" data-section="circuits">Circuits</a>
+        <a href="#noise" data-section="noise">Noise</a>
       </nav>
-      <button class="btn" id="theme-toggle" type="button" aria-label="Switch colour theme">Theme</button>
+      <button class="btn theme-btn" id="theme-toggle" type="button" aria-label="Switch colour theme">Dark</button>
     </div>
   </header>
 
   <main>
     <!-- Overview -->
     <section id="overview" class="section">
-      <div class="hero-row">
-        <div class="hero card">
-          <div class="label">Optimized QNN, held-out test accuracy</div>
-          <div class="hero-value" id="hero-value">-</div>
-          <div class="hero-note" id="hero-note"></div>
+      <div class="hero-band">
+        <div class="hero">
+          <div class="hero-kicker">Optimized QNN · Held-out test accuracy</div>
+          <div class="hero-value-row">
+            <span class="hero-value" id="hero-value">-</span>
+            <span class="hero-delta" id="hero-delta">-</span>
+          </div>
+          <p class="hero-note" id="hero-note"></p>
+          <div class="hero-mini" id="hero-mini"></div>
         </div>
         <div class="tiles" id="tiles"></div>
       </div>
-      <div class="card findings">
-        <h2>What the results say</h2>
+
+      <div class="findings">
+        <div class="findings-head">
+          <h2>Key findings</h2>
+          <span class="meta-text" id="dataset-pill"></span>
+        </div>
         <ul id="findings"></ul>
       </div>
     </section>
@@ -45,23 +53,21 @@
     <!-- Model comparison -->
     <section id="models" class="section">
       <div class="section-head">
-        <h2>Quantum vs classical models</h2>
-        <p>All models were tuned on the validation split, refit on train + validation, and scored once on the held-out test split.</p>
+        <div>
+          <h2>Quantum vs classical models</h2>
+          <p>Tuned on validation, refit on train + validation, and scored once on held-out test data.</p>
+        </div>
+        <div class="segmented" id="metric-segmented" role="group" aria-label="Rank metric">
+          <button type="button" data-value="accuracy" aria-pressed="true">Accuracy</button>
+          <button type="button" data-value="f1" aria-pressed="false">F1</button>
+          <button type="button" data-value="roc_auc" aria-pressed="false">ROC-AUC</button>
+          <button type="button" data-value="precision" aria-pressed="false">Precision</button>
+          <button type="button" data-value="recall" aria-pressed="false">Recall</button>
+        </div>
       </div>
-      <div class="filters">
-        <label>Rank by
-          <select id="metric-select">
-            <option value="accuracy">Accuracy</option>
-            <option value="f1">F1 score</option>
-            <option value="roc_auc">ROC-AUC</option>
-            <option value="precision">Precision</option>
-            <option value="recall">Recall</option>
-          </select>
-        </label>
-      </div>
-      <div class="card" id="card-leaderboard">
-        <div class="card-head">
-          <h3>Test-set score by model</h3>
+      <div class="panel" id="card-leaderboard">
+        <div class="panel-head">
+          <h3 id="leaderboard-title">Held-out test accuracy by model</h3>
           <div class="legend" id="legend-family"></div>
           <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button>
         </div>
@@ -73,19 +79,19 @@
     <!-- Decision surfaces -->
     <section id="surfaces" class="section">
       <div class="section-head">
-        <h2>Decision surfaces</h2>
-        <p>Shading shows each model's predicted P(class 1); the dark line is the 0.5 decision boundary. Hover a panel to read the probability at that point.</p>
-      </div>
-      <div class="filters">
-        <label>Show points from
-          <select id="points-select">
-            <option value="test">Test split</option>
-            <option value="val">Validation split</option>
-            <option value="train">Training split</option>
-            <option value="none">No points</option>
-          </select>
-        </label>
-        <div class="legend" id="legend-class"></div>
+        <div>
+          <h2>Decision surfaces</h2>
+          <p>Predicted P(class 1) over [−π, π]² with the 0.5 decision contour. Hover any panel to inspect.</p>
+        </div>
+        <div class="toolbar-inline">
+          <div class="segmented" id="points-segmented" role="group" aria-label="Overlay split">
+            <button type="button" data-value="test" aria-pressed="true">Test</button>
+            <button type="button" data-value="val" aria-pressed="false">Val</button>
+            <button type="button" data-value="train" aria-pressed="false">Train</button>
+            <button type="button" data-value="none" aria-pressed="false">None</button>
+          </div>
+          <div class="legend" id="legend-class"></div>
+        </div>
       </div>
       <div class="surface-grid" id="surface-grid"></div>
     </section>
@@ -93,19 +99,27 @@
     <!-- Training -->
     <section id="training" class="section">
       <div class="section-head">
-        <h2>Training the circuit</h2>
-        <p id="training-sub"></p>
+        <div>
+          <h2>Training the circuit</h2>
+          <p id="training-sub"></p>
+        </div>
       </div>
       <div class="two-col">
-        <div class="card" id="card-loss">
-          <div class="card-head"><h3>Loss (cross-entropy)</h3><div class="legend" id="legend-loss"></div>
-            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button></div>
+        <div class="panel" id="card-loss">
+          <div class="panel-head">
+            <h3>Loss (cross-entropy)</h3>
+            <div class="legend" id="legend-loss"></div>
+            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button>
+          </div>
           <div class="chart" id="chart-loss"></div>
           <div class="table-view" hidden></div>
         </div>
-        <div class="card" id="card-acc">
-          <div class="card-head"><h3>Accuracy</h3><div class="legend" id="legend-acc"></div>
-            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button></div>
+        <div class="panel" id="card-acc">
+          <div class="panel-head">
+            <h3>Accuracy</h3>
+            <div class="legend" id="legend-acc"></div>
+            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button>
+          </div>
           <div class="chart" id="chart-acc"></div>
           <div class="table-view" hidden></div>
         </div>
@@ -115,88 +129,98 @@
     <!-- Circuit design -->
     <section id="circuits" class="section">
       <div class="section-head">
-        <h2>Circuit depth, parameters and entanglement</h2>
-        <p>Every QNN configuration from the search, scored on the validation split. Pick what to put on the x-axis and filter by qubit count.</p>
+        <div>
+          <h2>Circuit design</h2>
+          <p>Validation accuracy across 2–4 qubit configurations (including the depth-2 Havlíček ZZ feature map).</p>
+        </div>
+        <div class="segmented" id="ablation-q-segmented" role="group" aria-label="Filter qubits">
+          <button type="button" data-value="all" aria-pressed="true">All</button>
+          <button type="button" data-value="2" aria-pressed="false">2q</button>
+          <button type="button" data-value="3" aria-pressed="false">3q</button>
+          <button type="button" data-value="4" aria-pressed="false">4q</button>
+        </div>
       </div>
-      <div class="filters">
-        <label>X-axis
-          <select id="ablation-x">
-            <option value="Circuit Depth">Circuit depth</option>
-            <option value="Trainable Parameters">Trainable parameters</option>
-            <option value="CNOT Gates">CNOT gates</option>
-          </select>
-        </label>
-        <label>Qubits
-          <select id="ablation-qubits">
-            <option value="all">All (2-4)</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-          </select>
-        </label>
-        <div class="legend" id="legend-ent"></div>
-      </div>
-      <div class="card" id="card-ablation">
-        <div class="card-head"><h3>Validation accuracy by circuit design</h3>
-          <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button></div>
-        <div class="chart" id="chart-ablation"></div>
-        <div class="table-view" hidden></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><h3>All configurations</h3><span class="muted" id="ablation-count"></span></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>All QNN configurations</h3>
+          <span class="meta-text" id="ablation-count"></span>
+        </div>
         <div class="table-wrap"><table class="data" id="ablation-table"></table></div>
       </div>
-      <div class="card">
-        <div class="card-head"><h3>Classical model tuning</h3><span class="muted">Validation accuracy across each model's hyperparameter grid</span></div>
-        <div class="table-wrap"><table class="data" id="classical-table"></table></div>
-      </div>
+
+      <details class="disclosure">
+        <summary>
+          <span>Classical hyperparameter search</span>
+          <span class="meta-text">Validation scores across parameter grids</span>
+        </summary>
+        <div class="disclosure-body">
+          <div class="table-wrap"><table class="data" id="classical-table"></table></div>
+        </div>
+      </details>
     </section>
 
     <!-- Noise -->
     <section id="noise" class="section">
       <div class="section-head">
-        <h2>Effect of simulated noise</h2>
-        <p>The trained weights stay fixed; noise is added only when predicting. Click a legend item to hide or show a noise type.</p>
+        <div>
+          <h2>Simulated noise</h2>
+          <p>Trained weights remain fixed; noise channels are applied at inference time on <code>default.mixed</code>.</p>
+        </div>
       </div>
       <div class="two-col">
-        <div class="card" id="card-noise-acc">
-          <div class="card-head"><h3>Test accuracy vs gate noise</h3>
-            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button></div>
-          <div class="legend" id="legend-noise"></div>
+        <div class="panel" id="card-noise-acc">
+          <div class="panel-head">
+            <h3>Test accuracy vs gate noise</h3>
+            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button>
+          </div>
+          <div class="legend legend-pills" id="legend-noise"></div>
           <div class="chart" id="chart-noise-acc"></div>
           <div class="table-view" hidden></div>
         </div>
-        <div class="card" id="card-noise-conf">
-          <div class="card-head"><h3>Output confidence vs gate noise</h3>
-            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button></div>
-          <div class="legend" id="legend-noise2"></div>
+        <div class="panel" id="card-noise-conf">
+          <div class="panel-head">
+            <h3>Output confidence vs gate noise</h3>
+            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button>
+          </div>
+          <div class="legend legend-pills" id="legend-noise2"></div>
           <div class="chart" id="chart-noise-conf"></div>
           <div class="table-view" hidden></div>
         </div>
       </div>
       <div class="two-col">
-        <div class="card" id="card-shots">
-          <div class="card-head"><h3>Accuracy with finite measurement shots</h3>
-            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button></div>
+        <div class="panel" id="card-shots">
+          <div class="panel-head">
+            <h3>Finite measurement shots</h3>
+            <button class="btn btn-small table-toggle" type="button" aria-pressed="false">Table view</button>
+          </div>
           <div class="chart" id="chart-shots"></div>
           <div class="table-view" hidden></div>
         </div>
-        <div class="card" id="card-arch">
-          <div class="card-head"><h3>Does circuit design change noise robustness?</h3></div>
-          <div class="filters inline">
-            <label>Noise type
-              <select id="arch-noise"></select>
-            </label>
+        <div class="panel" id="card-arch">
+          <div class="panel-head">
+            <h3>Architecture robustness</h3>
+          </div>
+          <div class="toolbar compact">
+            <div class="segmented" id="arch-noise-segmented" role="group" aria-label="Noise channel"></div>
+          </div>
+          <div class="heat-scale" aria-hidden="true">
+            <span class="meta-text">0.50</span>
+            <span class="heat-swatch" style="background:var(--seq-100)"></span>
+            <span class="heat-swatch" style="background:var(--seq-250)"></span>
+            <span class="heat-swatch" style="background:var(--seq-400)"></span>
+            <span class="heat-swatch" style="background:var(--seq-550)"></span>
+            <span class="heat-swatch" style="background:var(--seq-700)"></span>
+            <span class="meta-text">1.00</span>
           </div>
           <div class="table-wrap"><table class="data heat" id="arch-table"></table></div>
-          <p class="muted small">Cells show held-out test accuracy; a stronger blue means higher accuracy, and the faintest cells are chance level (0.5). Columns are the noise strength p.</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <p>Data is generated by <code>src/export_dashboard_data.py</code> into <code>dashboard/data.js</code>. Re-run it after changing the models to refresh this page.</p>
+    <p>Generated by <code>src/export.py</code> into <code>dashboard/data.js</code>.</p>
   </footer>
 
   <div id="tooltip" class="tooltip" role="status" hidden></div>

@@ -92,10 +92,15 @@ def _circuit_resources(config: Mapping[str, Any]) -> Dict[str, int]:
     else:
         cnot_depth = 2
 
+    # Depth-2 Havlicek ZZ feature map: 2 layers x 5 parallel steps (H, RZ, CNOT, RZ, CNOT)
+    # and 2 CNOTs per disjoint wire pair per layer
+    encoding_cnots = 4 * (n_qubits // 2)
+    encoding_depth = 10
+
     return {
         "Trainable Parameters": 2 * n_qubits * n_layers,
-        "CNOT Gates": cnot_count * n_layers,
-        "Circuit Depth": 1 + n_layers * (2 + cnot_depth),
+        "CNOT Gates": encoding_cnots + cnot_count * n_layers,
+        "Circuit Depth": encoding_depth + n_layers * (2 + cnot_depth),
     }
 
 

@@ -21,7 +21,7 @@ COLORS = {
 
 # Fixed class colors shared across all plots
 CLASS_COLORS = {0: COLORS["blue"], 1: COLORS["vermillion"]}
-CLASS_LABELS = {0: "Class 0 (outer ring)", 1: "Class 1 (inner ring)"}
+CLASS_LABELS = {0: "Class 0", 1: "Class 1"}
 
 # Light diverging map centered at 0.5 so scatter points stay readable
 PROBA_CMAP = LinearSegmentedColormap.from_list(
@@ -118,15 +118,17 @@ def _square_feature_axes(ax, lim):
     ax.set_yticks(ticks, [r"$-\pi$", "0", r"$\pi$"])
 
 
-# 2D scatter plot of the dataset
+# 2D scatter plot of the dataset on [-pi, pi]^2
 def plot_dataset(X, y, title="Training data", subtitle=None):
     fig, ax = plt.subplots(figsize=(5.2, 5.2))
     _scatter_classes(ax, X, y, size=18)
     _square_feature_axes(ax, np.pi * 1.08)
     ax.set_xlabel(r"$x_1$")
     ax.set_ylabel(r"$x_2$")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2,
-              handletextpad=0.2, columnspacing=1.5, markerscale=1.6)
+    ax.legend(
+        loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2,
+        handletextpad=0.2, columnspacing=1.5, markerscale=1.6,
+    )
     _finalize(fig, title, subtitle)
 
     # Center-align title and subtitle
@@ -170,9 +172,9 @@ def plot_decision_boundaries(trained_models, X, y, cols=3, title="Decision surfa
     for ax in axes[n_models:]:
         ax.axis("off")
     for ax in axes[(rows - 1) * cols:]:
-        ax.set_xlabel("$x_1$")
+        ax.set_xlabel(r"$x_1$")
     for ax in axes[::cols]:
-        ax.set_ylabel("$x_2$")
+        ax.set_ylabel(r"$x_2$")
 
     _finalize(
         fig, title,

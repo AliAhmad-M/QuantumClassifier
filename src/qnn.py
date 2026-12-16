@@ -3,10 +3,18 @@ import pennylane as qml
 from pennylane import numpy as pnp
 
 
-# Angle-encode 2D features via RY rotations (repeated across qubits if > 2)
+# Depth-2 Havlicek et al. (2019) IQP / ZZ feature map (tiled across wire pairs for n_qubits > 2)
 def encode_features(x, n_qubits):
-    for q in range(n_qubits):
-        qml.RY(x[q % 2], wires=q)
+    x0, x1 = x[0], x[1]
+    zz_angle = 2.0 * (np.pi - x0) * (np.pi - x1)
+    for _ in range(2):
+        for q in range(n_qubits):
+            qml.Hadamard(wires=q)
+            qml.RZ(2.0 * x[q % 2], wires=q)
+        for q in range(0, n_qubits - 1, 2):
+            qml.CNOT(wires=[q, q + 1])
+            qml.RZ(zz_angle, wires=q + 1)
+            qml.CNOT(wires=[q, q + 1])
 
 
 # CNOT entanglement layer
@@ -29,7 +37,7 @@ def variational_circuit(weights, n_qubits, entanglement="linear"):
 
 
 # Build QNode returning <Z_0> in [-1, 1]
-def make_qnn(n_qubits=2, n_layers=2, entanglement="linear", device_name="default.qubit",
+def make_qnn(n_qubits=2, n_layers=3, entanglement="linear", device_name="default.qubit",
              diff_method="best"):
     if not 2 <= n_qubits <= 4:
         raise ValueError("n_qubits must be between 2 and 4")
@@ -48,7 +56,7 @@ def make_qnn(n_qubits=2, n_layers=2, entanglement="linear", device_name="default
 
 
 # Random initial angles in [-pi, pi]
-def init_weights(n_qubits=2, n_layers=2, random_state=42):
+def init_weights(n_qubits=2, n_layers=3, random_state=42):
     rng = np.random.default_rng(random_state)
     return rng.uniform(-np.pi, np.pi, size=(n_layers, n_qubits, 2))
 
@@ -61,7 +69,7 @@ def bce_loss(probs, y, eps=1e-7):
 
 # Sklearn-compatible QNN classifier
 class QNNClassifier:
-    def __init__(self, n_qubits=2, n_layers=2, entanglement="linear",
+    def __init__(self, n_qubits=2, n_layers=3, entanglement="linear",
                  device_name="default.qubit", diff_method="best",
                  epochs=30, batch_size=32, learning_rate=0.1,
                  random_state=42, verbose=False):
