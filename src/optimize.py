@@ -11,7 +11,7 @@ from sklearn.model_selection import ParameterGrid
 from models import get_models
 from qnn import QNNClassifier
 
-# Hyperparameter grid search for classical models
+# Classical model search grids
 CLASSICAL_PARAM_GRIDS = {
     "Logistic Regression": {"C": [0.1, 1.0, 10.0]},
     "SVM (RBF)": {"C": [0.1, 1.0, 10.0], "gamma": ["scale", 0.1]},
@@ -46,7 +46,7 @@ CLASSICAL_PARAM_GRIDS = {
 }
 
 
-# Initialize the default search space for QNNs
+# Default QNN search space
 def default_qnn_search_space(
     epochs: int = 20,
     batch_size: int = 32,
@@ -74,7 +74,7 @@ def default_qnn_search_space(
         for learning_rate in learning_rates
     ]
 
-# Initialize resources for the quantum circuit
+# Estimate circuit gate and depth counts
 def _circuit_resources(config: Mapping[str, Any]) -> Dict[str, int]:
     n_qubits = int(config["n_qubits"])
     n_layers = int(config["n_layers"])
@@ -92,8 +92,7 @@ def _circuit_resources(config: Mapping[str, Any]) -> Dict[str, int]:
     else:
         cnot_depth = 2
 
-    # Depth-2 Havlicek ZZ feature map: 2 layers x 5 parallel steps (H, RZ, CNOT, RZ, CNOT)
-    # and 2 CNOTs per disjoint wire pair per layer
+    # Depth-2 ZZ feature map overhead
     encoding_cnots = 4 * (n_qubits // 2)
     encoding_depth = 10
 
@@ -104,7 +103,6 @@ def _circuit_resources(config: Mapping[str, Any]) -> Dict[str, int]:
     }
 
 
-# Return validation metrics as a dictionary
 def _validation_metrics(model: Any, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
     probabilities = model.predict_proba(X)[:, 1]
     return {
@@ -113,7 +111,6 @@ def _validation_metrics(model: Any, X: np.ndarray, y: np.ndarray) -> Dict[str, f
     }
 
 
-# Return testing metrics as a dictionary
 def _test_metrics(model: Any, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
     probabilities = model.predict_proba(X)[:, 1]
     predictions = (probabilities >= 0.5).astype(int)
@@ -124,12 +121,12 @@ def _test_metrics(model: Any, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
     }
 
 
-# Return the best candidate based on validation accuracy and ROC-AUC
+# Pick best row by val accuracy, then ROC-AUC
 def _best_candidate(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     return max(rows, key=lambda row: (row["Val Accuracy"], row["Val ROC-AUC"]))
 
 
-# Tune on train/validation splits then return the comparison statistics
+# Run QNN ablation and classical grid search
 def optimize_and_ablate(
     data: Mapping[str, np.ndarray],
     qnn_configs: Optional[Iterable[Mapping[str, Any]]] = None,

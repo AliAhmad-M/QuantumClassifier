@@ -1,4 +1,4 @@
-/* Modern minimal design system: flat surfaces, hairline borders, high-contrast type */
+/* Theme tokens */
 :root {
   color-scheme: light;
   --page: #fafafa;
@@ -104,7 +104,7 @@ h2 { font-size: 18px; }
 h3 { font-size: 14px; }
 .meta-text { color: var(--ink-2); font-size: 12px; }
 
-/* Topbar: flat, hairline border, no blur */
+/* Topbar */
 .topbar {
   position: sticky;
   top: 0;
@@ -137,7 +137,7 @@ h3 { font-size: 14px; }
 .nav a:hover { color: var(--ink); background: var(--surface-2); }
 .nav a.is-active { color: var(--ink); background: var(--surface-2); font-weight: 600; }
 
-/* Buttons & segmented controls */
+/* Controls */
 .btn {
   font: inherit;
   font-size: 12.5px;
@@ -190,7 +190,7 @@ h3 { font-size: 14px; }
   color: var(--surface);
 }
 
-/* Main layout */
+/* Layout */
 main { max-width: 1080px; margin: 0 auto; padding: 20px 24px 72px; }
 .section { padding-top: 52px; }
 .section:first-child { padding-top: 16px; }
@@ -237,7 +237,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 20px 24px 72px; }
 .findings ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .findings li { font-size: 13.5px; color: var(--ink-2); max-width: 920px; }
 
-/* Disclosures for secondary tables */
+/* Disclosures */
 .disclosure {
   background: var(--surface);
   border: 1px solid var(--grid);

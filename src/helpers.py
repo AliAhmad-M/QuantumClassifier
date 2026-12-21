@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from sklearn.metrics import accuracy_score, confusion_matrix
 
-# Okabe-Ito colorblind-safe palette
+# Colorblind-safe palette
 COLORS = {
     "blue": "#0072B2",
     "vermillion": "#D55E00",
@@ -19,18 +19,17 @@ COLORS = {
     "text": "#333333",
 }
 
-# Fixed class colors shared across all plots
+# Shared class colors
 CLASS_COLORS = {0: COLORS["blue"], 1: COLORS["vermillion"]}
 CLASS_LABELS = {0: "Class 0", 1: "Class 1"}
 
-# Light diverging map centered at 0.5 so scatter points stay readable
+# Light diverging colormap centered at 0.5
 PROBA_CMAP = LinearSegmentedColormap.from_list(
     "class_proba", ["#4A90C2", "#C6DBEF", "#FFFFFF", "#F6C9A8", "#E07B39"]
 )
 
 
 def set_plot_style():
-    """Clean matplotlib defaults."""
     mpl.rcParams.update({
         "figure.dpi": 110,
         "savefig.dpi": 200,
@@ -71,8 +70,8 @@ def set_plot_style():
 set_plot_style()
 
 
+# Fit layout and add header text
 def _finalize(fig, title, subtitle=None, bottom_in=0.0, right=1.0, hspace=None, wspace=None):
-    """Apply tight_layout and place a left-aligned title/subtitle above the axes."""
     height = fig.get_figheight()
     header_in = 0.42 + (0.34 if subtitle else 0.0)
     top = 1 - header_in / height
@@ -87,14 +86,14 @@ def _finalize(fig, title, subtitle=None, bottom_in=0.0, right=1.0, hspace=None, 
                  fontsize=9, color="#555555")
 
 
+# Spread overlapping y-labels apart
 def _spread_labels(positions, min_gap):
-    """Nudge close y-positions apart so end-of-line labels don't overlap."""
     order = np.argsort(positions)
     adjusted = np.asarray(positions, dtype=float).copy()
     for prev, cur in zip(order[:-1], order[1:]):
         if adjusted[cur] - adjusted[prev] < min_gap:
             adjusted[cur] = adjusted[prev] + min_gap
-    # Re-centre the group so the labels stay close to their lines
+    # Keep labels centered near their lines
     shift = (adjusted - np.asarray(positions)).mean()
     return adjusted - shift
 
@@ -118,7 +117,7 @@ def _square_feature_axes(ax, lim):
     ax.set_yticks(ticks, [r"$-\pi$", "0", r"$\pi$"])
 
 
-# 2D scatter plot of the dataset on [-pi, pi]^2
+# 2D dataset scatter plot
 def plot_dataset(X, y, title="Training data", subtitle=None):
     fig, ax = plt.subplots(figsize=(5.2, 5.2))
     _scatter_classes(ax, X, y, size=18)
@@ -131,7 +130,7 @@ def plot_dataset(X, y, title="Training data", subtitle=None):
     )
     _finalize(fig, title, subtitle)
 
-    # Center-align title and subtitle
+    # Center title and subtitle
     for txt in fig.texts:
         txt.set_x(0.5)
         txt.set_ha("center")
@@ -140,7 +139,7 @@ def plot_dataset(X, y, title="Training data", subtitle=None):
     plt.show()
 
 
-# Plot 2D decision surfaces for all models on shared axes, ordered by accuracy
+# Decision surface grid sorted by accuracy
 def plot_decision_boundaries(trained_models, X, y, cols=3, title="Decision surfaces",
                              split_name="validation"):
     accuracies = {name: accuracy_score(y, m.predict(X)) for name, m in trained_models.items()}
@@ -182,7 +181,7 @@ def plot_decision_boundaries(trained_models, X, y, cols=3, title="Decision surfa
         bottom_in=0.65, hspace=0.32,
     )
 
-    # Center-align figure title and subtitle
+    # Center title and subtitle
     for txt in fig.texts:
         txt.set_x(0.5)
         txt.set_ha("center")
@@ -202,7 +201,7 @@ def plot_decision_boundaries(trained_models, X, y, cols=3, title="Decision surfa
     plt.show()
 
 
-# Plot learning curves without a dual y-axis: loss and accuracy on stacked panels
+# Stacked loss and accuracy learning curves
 def plot_learning_curve(loss_history, val_scores=None, title="Learning curve",
                         val_loss=None, train_scores=None, best_epoch=None,
                         x_label="Epoch"):
@@ -212,7 +211,6 @@ def plot_learning_curve(loss_history, val_scores=None, title="Learning curve",
     axes = axes[:, 0]
 
     def _panel(ax, series):
-        """series: list of (values, color, label). Lines are labelled directly at their ends."""
         ends = []
         for values, color, label in series:
             values = np.asarray(values, dtype=float)
@@ -265,7 +263,7 @@ def plot_learning_curve(loss_history, val_scores=None, title="Learning curve",
     plt.show()
 
 
-# Confusion matrices on a common colour scale, ordered by accuracy
+# Confusion matrix grid sorted by accuracy
 def plot_confusion_matrices(trained_models, X, y, cols=5, title="Confusion matrices",
                             split_name="validation"):
     matrices = {name: confusion_matrix(y, m.predict(X), labels=[0, 1])
@@ -309,7 +307,7 @@ def plot_confusion_matrices(trained_models, X, y, cols=5, title="Confusion matri
     plt.show()
 
 
-# Accuracy vs. noise strength: one line per noise type, plus the classical reference
+# Gate noise sweep plot
 def plot_noise_accuracy(sweep, clean_accuracy=None, classical_accuracy=None,
                         classical_label="Best classical", title="Effect of gate noise on QNN accuracy"):
     noise_types = list(dict.fromkeys(sweep["Noise"]))
@@ -350,7 +348,7 @@ def plot_noise_accuracy(sweep, clean_accuracy=None, classical_accuracy=None,
     plt.show()
 
 
-# Accuracy vs. number of measurement shots (mean +/- 1 std over repeats)
+# Finite measurement shots plot
 def plot_shot_noise(shot_df, classical_accuracy=None, title="Effect of finite measurement shots"):
     exact = shot_df[shot_df["Shots"] == "exact"]["Mean Accuracy"].iloc[0]
     part = shot_df[shot_df["Shots"] != "exact"].copy()

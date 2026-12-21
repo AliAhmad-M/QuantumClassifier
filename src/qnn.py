@@ -3,7 +3,7 @@ import pennylane as qml
 from pennylane import numpy as pnp
 
 
-# Depth-2 Havlicek et al. (2019) IQP / ZZ feature map (tiled across wire pairs for n_qubits > 2)
+# Depth-2 Havlicek ZZ feature map
 def encode_features(x, n_qubits):
     x0, x1 = x[0], x[1]
     zz_angle = 2.0 * (np.pi - x0) * (np.pi - x1)
@@ -17,7 +17,7 @@ def encode_features(x, n_qubits):
             qml.CNOT(wires=[q, q + 1])
 
 
-# CNOT entanglement layer
+# CNOT entanglement
 def entangle(n_qubits, entanglement="linear"):
     if entanglement == "none" or n_qubits < 2:
         return
@@ -27,7 +27,7 @@ def entangle(n_qubits, entanglement="linear"):
         qml.CNOT(wires=[n_qubits - 1, 0])
 
 
-# Variational ansatz: RY/RZ rotations per qubit followed by entanglement
+# Variational RY/RZ + entanglement layers
 def variational_circuit(weights, n_qubits, entanglement="linear"):
     for layer in weights:
         for q in range(n_qubits):
@@ -36,7 +36,7 @@ def variational_circuit(weights, n_qubits, entanglement="linear"):
         entangle(n_qubits, entanglement)
 
 
-# Build QNode returning <Z_0> in [-1, 1]
+# Build QNode returning <Z_0>
 def make_qnn(n_qubits=2, n_layers=3, entanglement="linear", device_name="default.qubit",
              diff_method="best"):
     if not 2 <= n_qubits <= 4:
@@ -55,19 +55,19 @@ def make_qnn(n_qubits=2, n_layers=3, entanglement="linear", device_name="default
     return circuit
 
 
-# Random initial angles in [-pi, pi]
+# Random weights in [-pi, pi]
 def init_weights(n_qubits=2, n_layers=3, random_state=42):
     rng = np.random.default_rng(random_state)
     return rng.uniform(-np.pi, np.pi, size=(n_layers, n_qubits, 2))
 
 
-# Binary cross-entropy loss (clipped to avoid log(0))
+# Clipped binary cross-entropy
 def bce_loss(probs, y, eps=1e-7):
     probs = pnp.clip(probs, eps, 1 - eps)
     return -pnp.mean(y * pnp.log(probs) + (1 - y) * pnp.log(1 - probs))
 
 
-# Sklearn-compatible QNN classifier
+# Sklearn-style QNN classifier
 class QNNClassifier:
     def __init__(self, n_qubits=2, n_layers=3, entanglement="linear",
                  device_name="default.qubit", diff_method="best",
@@ -89,12 +89,12 @@ class QNNClassifier:
     def n_params(self):
         return 2 * self.n_qubits * self.n_layers
 
-    # Batched P(class 1) using PennyLane parameter broadcasting
+    # Batched P(class 1)
     def _class1_proba(self, X, weights):
         X = pnp.array(X, requires_grad=False)
         return (1.0 + self.circuit(X.T, weights)) / 2.0
 
-    # Mini-batch Adam loop; keeps best-validation-loss weights when X_val is provided
+    # Mini-batch Adam training (keeps best val weights if X_val given)
     def fit(self, X, y, X_val=None, y_val=None):
         rng = np.random.default_rng(self.random_state)
         weights = pnp.array(init_weights(self.n_qubits, self.n_layers, self.random_state),
@@ -103,7 +103,7 @@ class QNNClassifier:
         opt = qml.AdamOptimizer(stepsize=self.learning_rate)
         has_val = X_val is not None and y_val is not None
 
-        # Entry 0 is the untrained baseline before epoch 1
+        # Epoch 0 baseline
         self.history_ = {"train_loss": [], "train_acc": [], "val_loss": [], "val_acc": []}
         self.weights_ = weights
         self._record(X, y, "train")
@@ -122,7 +122,6 @@ class QNNClassifier:
 
                 weights = opt.step(cost, weights)
 
-            # Log per-epoch metrics
             self.weights_ = weights
             self._record(X, y, "train")
             if has_val:
@@ -151,7 +150,7 @@ class QNNClassifier:
         self.history_[f"{split}_acc"].append(acc)
         return loss
 
-    # Predict [P(0), P(1)] in chunks for large grids
+    # Chunked probability predictions
     def predict_proba(self, X, chunk_size=5000):
         X = np.asarray(X)
         p1 = np.concatenate([

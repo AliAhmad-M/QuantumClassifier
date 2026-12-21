@@ -2,7 +2,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import FunctionTransformer
 
-# Two-qubit Hadamard matrix H \otimes H
+# 2-qubit Hadamard matrix
 _H2 = 0.5 * np.array(
     [
         [1.0,  1.0,  1.0,  1.0],
@@ -14,7 +14,7 @@ _H2 = 0.5 * np.array(
 )
 
 
-# Sample a Haar-random 2-qubit unitary via QR decomposition
+# Haar-random 2-qubit unitary
 def _random_unitary_2q(rng):
     z = (rng.standard_normal((4, 4)) + 1j * rng.standard_normal((4, 4))) / np.sqrt(2.0)
     q, r = np.linalg.qr(z)
@@ -23,14 +23,13 @@ def _random_unitary_2q(rng):
     return q * phases[None, :]
 
 
-# Evaluate the depth-2 Havlicek et al. (2019) IQP / ZZ feature-map state |Phi(x)>
+# Depth-2 Havlicek ZZ feature map
 def _havlicek_feature_states(X):
     x0 = X[:, 0]
     x1 = X[:, 1]
     zz = (np.pi - x0) * (np.pi - x1)
 
-    # Diagonal phases from RZ(2*x0) \otimes RZ(2*x1) followed by
-    # CNOT(0, 1) (I \otimes RZ(2*(pi - x0)*(pi - x1))) CNOT(0, 1)
+    # Single-qubit RZ and ZZ interaction phases
     phases = np.stack(
         [
             -(x0 + x1 + zz),
@@ -42,14 +41,14 @@ def _havlicek_feature_states(X):
     )
     diag_layer = np.exp(1j * phases)
 
-    # Depth 1: (H \otimes H)|00> = [0.5, 0.5, 0.5, 0.5], then diagonal phase layer
+    # Layer 1
     states = 0.5 * diag_layer
-    # Depth 2: repeat (H \otimes H) and diagonal phase layer
+    # Layer 2
     states = (states @ _H2.T) * diag_layer
     return states
 
 
-# Generate, split, and return a balanced 2D Havlicek ad-hoc binary classification dataset
+# Generate balanced 2D Havlicek dataset with train/val/test splits
 def get_dataset(n_samples=1000, noise=0.0, gap=0.3, random_state=42):
     if n_samples < 2:
         raise ValueError("n_samples must be at least 2")
@@ -60,7 +59,7 @@ def get_dataset(n_samples=1000, noise=0.0, gap=0.3, random_state=42):
 
     rng = np.random.default_rng(random_state)
 
-    # Fixed seeded 2-qubit unitary V and observable O = V^\dagger (Z_0 \otimes Z_1) V
+    # Random observable O = V^dagger (Z0 x Z1) V
     V = _random_unitary_2q(rng)
     ZZ = np.diag([1.0, -1.0, -1.0, 1.0])
     O = V.conj().T @ ZZ @ V
@@ -71,7 +70,7 @@ def get_dataset(n_samples=1000, noise=0.0, gap=0.3, random_state=42):
     n_pos, n_neg = 0, 0
     batch_size = max(2048, 4 * n_samples)
 
-    # Rejection-sample uniformly on [-pi, pi]^2 with margin `gap`
+    # Rejection-sample on [-pi, pi]^2 outside the margin
     while n_pos < n_pos_target or n_neg < n_neg_target:
         candidates = rng.uniform(-np.pi, np.pi, size=(batch_size, 2))
         states = _havlicek_feature_states(candidates)
@@ -99,17 +98,17 @@ def get_dataset(n_samples=1000, noise=0.0, gap=0.3, random_state=42):
         ]
     )
 
-    # Shuffle combined balanced samples
+    # Shuffle
     perm = rng.permutation(n_samples)
     X = X[perm]
     y = y[perm]
 
-    # Flip labels with probability equal to noise
+    # Random label flips
     if noise > 0:
         flip_mask = rng.random(n_samples) < noise
         y[flip_mask] ^= 1
 
-    # 70% train, 15% validation, 15% held-out test (stratified)
+    # Stratified 70/15/15 split
     X_train, X_temp, y_train, y_temp = train_test_split(
         X, y, test_size=0.30, stratify=y, random_state=random_state
     )
@@ -117,7 +116,7 @@ def get_dataset(n_samples=1000, noise=0.0, gap=0.3, random_state=42):
         X_temp, y_temp, test_size=0.50, stratify=y_temp, random_state=random_state
     )
 
-    # Features already lie on [-pi, pi]^2; keep an identity scaler for compatibility
+    # Identity scaler (features are already in [-pi, pi])
     scaler = FunctionTransformer(validate=False)
     scaler.fit(X_train)
 

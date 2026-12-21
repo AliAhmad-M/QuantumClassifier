@@ -1,4 +1,4 @@
-/* QNN dashboard: dependency-free JS reading window.DASHBOARD_DATA (data.js). */
+// Dashboard UI reading window.DASHBOARD_DATA
 (function () {
   "use strict";
   const D = window.DASHBOARD_DATA;
@@ -7,7 +7,7 @@
     return;
   }
 
-  /* ---------- tiny DOM helpers (all text passes through textContent) ---------- */
+  // DOM and formatting helpers
   const SVGNS = "http://www.w3.org/2000/svg";
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -50,7 +50,7 @@
     setVal(initial);
   }
 
-  /* ---------- entity colours: follow the entity, never its rank ---------- */
+  // Shared colors
   const COLOR = {
     Classical: "var(--s1)", Quantum: "var(--s2)",
     class0: "var(--s1)", class1: "var(--s2)",
@@ -62,7 +62,7 @@
   };
   const NOISE_TYPES = ["Depolarizing", "Bit flip", "Phase damping", "Amplitude damping"];
 
-  /* ---------- tooltip ---------- */
+  // Tooltip
   const tipEl = $("#tooltip");
   const tip = {
     show(title, rows, x, y) {
@@ -85,7 +85,7 @@
     hide() { tipEl.hidden = true; },
   };
 
-  /* ---------- legend ---------- */
+  // Legend
   function legend(host, items, opts = {}) {
     host.replaceChildren();
     items.forEach((it) => {
@@ -104,7 +104,7 @@
     });
   }
 
-  /* ---------- table builder ---------- */
+  // Tables
   function buildTable(cols, rows, opts = {}) {
     const thead = h("thead", {}, h("tr", {}, cols.map((c) => {
       const th = h("th", { class: (c.num ? "num " : "") + (opts.sortable ? "sortable" : ""), text: c.label, scope: "col" });
@@ -137,7 +137,7 @@
     });
   });
 
-  /* ---------- shared SVG chart frame ---------- */
+  // SVG chart frame
   function frame(host, o) {
     host.replaceChildren();
     const W = Math.max(host.clientWidth, 280), H = o.height || 280;
@@ -183,7 +183,7 @@
     });
   }
 
-  /* ---------- line chart with crosshair + tooltip ---------- */
+  // Line chart
   function lineChart(host, o) {
     const hidden = o.hidden || new Set();
     const visible = o.series.filter((sr) => !hidden.has(sr.key));
@@ -269,7 +269,7 @@
     });
   }
 
-  /* ---------- scatter with nearest-point hit layer ---------- */
+  // Scatter chart
   function scatterChart(host, o) {
     const f = frame(host, o);
     const { svg, px, py, m, W, H } = f;
@@ -310,13 +310,11 @@
     });
   }
 
-  /* =====================================================================
-     1. Overview
-     ===================================================================== */
+  // Overview
   const board = [...D.leaderboard].sort((a, b) => (b.accuracy - a.accuracy) || (b.roc_auc - a.roc_auc) || (b.f1 - a.f1));
   const qnnRow = board.find((r) => r.family === "Quantum");
   const classicalRows = board.filter((r) => r.family === "Classical");
-  // Match optimize.py selection rule: highest Val Accuracy, breaking ties by Val ROC-AUC
+  // Best classical model by val accuracy, then ROC-AUC
   const bestClassical = classicalRows.reduce((a, b) => {
     const da = (b.val_accuracy ?? 0) - (a.val_accuracy ?? 0);
     if (Math.abs(da) > 1e-9) return da > 0 ? b : a;
@@ -359,7 +357,7 @@
     h("div", { class: "tile-value" + (t.good ? " is-good" : ""), text: t.value }),
     h("div", { class: "tile-note", text: t.note }))));
 
-  // Findings computed dynamically from the data
+  // Key findings
   const findings = [];
   const rank = board.findIndex((r) => r.family === "Quantum") + 1;
   findings.push(
@@ -390,9 +388,7 @@
   }
   $("#findings").replaceChildren(...findings.map((t) => h("li", { text: t })));
 
-  /* =====================================================================
-     2. Leaderboard (horizontal bars with validation tick marker)
-     ===================================================================== */
+  // Leaderboard
   const METRIC_LABEL = { accuracy: "Accuracy", f1: "F1 score", roc_auc: "ROC-AUC", precision: "Precision", recall: "Recall" };
   let metric = "accuracy";
 
@@ -469,9 +465,7 @@
   });
   wireSegmented("#metric-segmented", metric, (val) => { metric = val; renderLeaderboard(); refreshTableView("card-leaderboard"); });
 
-  /* =====================================================================
-     3. Decision surfaces (canvas small multiples with hover crosshair)
-     ===================================================================== */
+  // Decision surfaces
   let pointsSplit = "test";
   legend($("#legend-class"), [
     { name: D.meta.gap != null ? `Class 0 (⟨O⟩ ≤ −${D.meta.gap})` : "Class 0", color: COLOR.class0, kind: "dot" },
@@ -588,9 +582,7 @@
   }
   wireSegmented("#points-segmented", pointsSplit, (val) => { pointsSplit = val; drawSurfaces(); });
 
-  /* =====================================================================
-     4. Learning curves
-     ===================================================================== */
+  // Learning curves
   const L = D.learning;
   $("#training-sub").textContent = `Reference QNN (${L.title}); weights from epoch ${L.best_epoch} (lowest validation loss) are selected. Epoch 0 is the untrained circuit.`;
   const lcSeries = (a, b) => [
@@ -638,9 +630,7 @@
   tableViews["card-loss"] = learningTable("train_loss", "val_loss");
   tableViews["card-acc"] = learningTable("train_acc", "val_acc");
 
-  /* =====================================================================
-     5. Circuit design (sortable table) and classical tuning
-     ===================================================================== */
+  // Circuit design and classical tuning
   let ablQ = "all", sortKey = "Val Accuracy", sortDir = "desc";
   const ablRows = () => D.ablation.filter((r) => ablQ === "all" || String(r.n_qubits) === ablQ);
   const entName = (e) => (e === "none" ? "No entanglement" : e);
@@ -705,9 +695,7 @@
     $("#classical-table").replaceChildren(...buildTable(cols, rows, { bestIndex: 0 }));
   }
 
-  /* =====================================================================
-     6. Noise
-     ===================================================================== */
+  // Noise
   const hiddenNoise = new Set();
   const noiseLegendItems = NOISE_TYPES.map((t) => ({ key: t, name: t, color: COLOR[t] }));
   const strengths = [...new Set(D.noise.gate.map((r) => r.Strength))].sort((a, b) => a - b);
@@ -811,9 +799,7 @@
     table.replaceChildren(thead, tbody);
   }
 
-  /* =====================================================================
-     Wiring: theme toggle, scroll-spy nav, resize, initial render
-     ===================================================================== */
+  // Theme toggle, nav highlight, and resize
   function refreshTableView(cardId) {
     const card = document.getElementById(cardId);
     if (card && !$(".table-view", card).hidden) fillTableView(cardId);
@@ -846,7 +832,7 @@
   });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { syncThemeBtn(); renderAll(); });
 
-  // Active nav highlight via IntersectionObserver
+  // Highlight active nav link on scroll
   const navLinks = $$(".nav a[data-section]");
   const sections = navLinks.map((a) => document.getElementById(a.dataset.section)).filter(Boolean);
   if ("IntersectionObserver" in window && sections.length) {

@@ -6,13 +6,12 @@ from sklearn.metrics import accuracy_score
 
 from qnn import encode_features, entangle
 
-# Noise channels applied to every qubit after every gate layer.
-# Each maps a single "strength" number to a PennyLane channel.
+# PennyLane noise channels applied per qubit after each gate layer
 NOISE_CHANNELS = {
-    "Depolarizing": qml.DepolarizingChannel,   # qubit randomly replaced by noise
-    "Bit flip": qml.BitFlip,                   # X error: 0 <-> 1
-    "Phase damping": qml.PhaseDamping,         # loses phase info (dephasing)
-    "Amplitude damping": qml.AmplitudeDamping,  # energy loss: |1> decays to |0>
+    "Depolarizing": qml.DepolarizingChannel,   # random Pauli noise
+    "Bit flip": qml.BitFlip,                   # X flip
+    "Phase damping": qml.PhaseDamping,         # dephasing
+    "Amplitude damping": qml.AmplitudeDamping,  # energy decay
 }
 
 
@@ -23,14 +22,14 @@ def _apply_noise(channel, strength, n_qubits):
         channel(strength, wires=q)
 
 
-# Same circuit as qnn.make_qnn, but with a noise channel after each gate layer
+# Noisy variant of make_qnn
 def make_noisy_qnn(n_qubits=2, n_layers=2, entanglement="linear",
                    noise_type="Depolarizing", strength=0.0):
     if noise_type not in NOISE_CHANNELS:
         raise ValueError(f"noise_type must be one of {list(NOISE_CHANNELS)}")
     channel = NOISE_CHANNELS[noise_type]
 
-    # default.mixed simulates density matrices, which is needed for noise
+    # Density-matrix device for noise simulation
     dev = qml.device("default.mixed", wires=n_qubits)
 
     @qml.qnode(dev)
@@ -50,7 +49,7 @@ def make_noisy_qnn(n_qubits=2, n_layers=2, entanglement="linear",
     return circuit
 
 
-# <Z_0> for every row of X under noise, in chunks to keep memory small
+# Batched <Z_0> expectation under noise
 def noisy_expectation(model, X, noise_type="Depolarizing", strength=0.0, chunk_size=200):
     circuit = make_noisy_qnn(model.n_qubits, model.n_layers, model.entanglement,
                              noise_type, strength)
@@ -61,13 +60,13 @@ def noisy_expectation(model, X, noise_type="Depolarizing", strength=0.0, chunk_s
     return np.concatenate(out)
 
 
-# Simulate N measurement shots: each shot gives +1 or -1 with P(+1) = (1 + <Z>) / 2
+# Sample N measurement shots from exact <Z>
 def sample_expectation(expval, shots, rng):
     p_plus = np.clip((1.0 + expval) / 2.0, 0.0, 1.0)
     return 2.0 * rng.binomial(shots, p_plus) / shots - 1.0
 
 
-# Accuracy of the trained QNN for each noise type and noise strength
+# Sweep accuracy across noise channels and strengths
 def noise_sweep(model, X, y, strengths=(0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5),
                 noise_types=None):
     noise_types = list(noise_types or NOISE_CHANNELS)
@@ -85,7 +84,7 @@ def noise_sweep(model, X, y, strengths=(0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.
     return pd.DataFrame(rows)
 
 
-# Accuracy with finite measurement shots (no gate noise), repeated to show the spread
+# Sweep accuracy over finite shot counts
 def shot_noise_sweep(model, X, y, shots_list=(10, 25, 100, 500, 2000), repeats=20,
                      random_state=42):
     rng = np.random.default_rng(random_state)
@@ -100,7 +99,7 @@ def shot_noise_sweep(model, X, y, shots_list=(10, 25, 100, 500, 2000), repeats=2
     return pd.DataFrame(rows)
 
 
-# Noise robustness of several trained architectures at one noise setting per row
+# Compare noise robustness across architectures
 def architecture_noise_table(models, X, y, noise_type="Depolarizing",
                              strengths=(0.0, 0.02, 0.05, 0.1)):
     rows = []

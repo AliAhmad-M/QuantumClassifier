@@ -7,7 +7,7 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier
 from xgboost import XGBClassifier
 
-# Return dictionary of classical and neural network baselines
+# Classical baseline models
 def get_models(random_state=42):
     models = {
         "Logistic Regression": LogisticRegression(random_state=random_state),

@@ -1,10 +1,3 @@
-"""Run the full pipeline once and save every number the web dashboard shows.
-
-Usage (from the src folder):
-    python export.py
-
-Output: ../dashboard/data.js  (a plain JS file, so index.html works by double-click)
-"""
 import json
 import math
 import time
@@ -20,12 +13,12 @@ from optimize import default_qnn_search_space, optimize_and_ablate
 from qnn import QNNClassifier
 
 OUT = Path(__file__).resolve().parent.parent / "dashboard" / "data.js"
-GRID = 72                      # decision-surface resolution (GRID x GRID cells)
-LIM = float(np.pi * 1.08)      # same plotting range as helpers.py
+GRID = 72                      # decision grid resolution
+LIM = float(np.pi * 1.08)
 
 
+# Convert numpy/pandas types for JSON
 def clean(value):
-    """Make numpy / pandas values JSON-safe (NaN -> null)."""
     if isinstance(value, (np.integer,)):
         return int(value)
     if isinstance(value, (np.floating, float)):
@@ -53,8 +46,8 @@ def metrics(model, X, y):
     }
 
 
+# Grid probabilities as integer percentages
 def surface(model):
-    """P(class 1) on a grid, stored as integer percent to keep the file small."""
     axis = np.linspace(-LIM, LIM, GRID)
     xx, yy = np.meshgrid(axis, axis)
     probs = model.predict_proba(np.c_[xx.ravel(), yy.ravel()])[:, 1]
@@ -66,14 +59,14 @@ def main():
     n_samples, noise_rate, gap, seed = 1000, 0.0, 0.3, 42
     data = get_dataset(n_samples=n_samples, noise=noise_rate, gap=gap, random_state=seed)
 
-    # 1. Hyperparameter search + ablation + final held-out comparison (Section 8/9)
+    # Hyperparameter search and ablation
     print("Running hyperparameter search (this takes a few minutes)...")
     space = default_qnn_search_space(epochs=12, batch_size=32)
     study = optimize_and_ablate(data, qnn_configs=space, random_state=seed)
     best_qnn = study["qnn_model"]
     tuned = study["classical_models"]
 
-    # 2. Learning curve: the 2-qubit, 3-layer reference model from Section 5/6
+    # Reference QNN for learning curves
     print("Training the reference QNN for the learning curves...")
     ref = QNNClassifier(
         n_qubits=2, n_layers=3, entanglement="linear",
@@ -81,7 +74,7 @@ def main():
     )
     ref.fit(data["X_train"], data["y_train"], data["X_val"], data["y_val"])
 
-    # 3. Models shown on the decision-surface and leaderboard views
+    # Score models and compute decision surfaces
     X_test, y_test = data["X_test"], data["y_test"]
     models = {"Optimized QNN": best_qnn, **tuned}
     leaderboard = []
@@ -101,7 +94,7 @@ def main():
     comparison["Model"] = comparison["Model"].str.replace(r"\s*\(k=7\)", "", regex=True)
     val_acc = {r["Model"]: r["Val Accuracy"] for r in records(comparison)}
 
-    # Also capture best validation ROC-AUC per model for consistent tie-breaking
+    # Track best val ROC-AUC for tie-breaking
     classical_search = study["classical_search"].copy()
     classical_search["Model"] = classical_search["Model"].str.replace(r"\s*\(k=7\)", "", regex=True)
     val_auc = {}
@@ -115,7 +108,7 @@ def main():
         row["val_accuracy"] = val_acc.get(row["model"])
         row["val_roc_auc"] = clean(val_auc.get(row["model"]))
 
-    # 4. Noise study (Task 8) on the optimized QNN, plus a few architectures
+    # Noise sweeps on best QNN and sample architectures
     print("Running the noise study...")
     noise_df = noise_sweep(best_qnn, X_test, y_test)
     shot_df = shot_noise_sweep(
